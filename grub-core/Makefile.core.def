@@ -1823,7 +1823,7 @@ module = {
 
 module = {
   name = linux;
-  x86 = loader/i386/linux.c;
+  x86_64_efi = loader/efi/linux.c;
   i386_xen_pvh = loader/i386/linux.c;
   xen = loader/i386/xen.c;
   i386_pc = lib/i386/pc/vesa_modes_table.c;

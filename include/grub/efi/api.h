@@ -1229,7 +1229,7 @@ struct grub_efi_boot_services
   (*install_configuration_table) (grub_efi_guid_t *guid, void *table);
 
   grub_efi_status_t
-  (*load_image) (grub_efi_boolean_t boot_policy,
+  (__grub_efi_api *load_image) (grub_efi_boolean_t boot_policy,
 		 grub_efi_handle_t parent_image_handle,
 		 grub_efi_device_path_t *file_path,
 		 void *source_buffer,
@@ -1237,7 +1237,7 @@ struct grub_efi_boot_services
 		 grub_efi_handle_t *image_handle);
 
   grub_efi_status_t
-  (*start_image) (grub_efi_handle_t image_handle,
+  (__grub_efi_api *start_image) (grub_efi_handle_t image_handle,
 		  grub_efi_uintn_t *exit_data_size,
 		  grub_efi_char16_t **exit_data);
 
@@ -1315,7 +1315,7 @@ struct grub_efi_boot_services
 		      void **protocol_interface);
 
   grub_efi_status_t
-  (*install_multiple_protocol_interfaces) (grub_efi_handle_t *handle, ...);
+  (__grub_efi_api *install_multiple_protocol_interfaces) (grub_efi_handle_t *handle, ...);
 
   grub_efi_status_t
   (*uninstall_multiple_protocol_interfaces) (grub_efi_handle_t handle, ...);
