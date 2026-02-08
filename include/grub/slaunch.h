@@ -110,7 +110,7 @@ grub_err_t grub_sl_txt_setup_linux (struct grub_slaunch_params *slparams,
                                     void **prot_mode_mem, grub_addr_t *prot_mode_target);
 
 /* Linux EFI functions */
-grub_err_t grub_sl_efi_txt_setup (struct grub_slaunch_params *slparams, void *kernel_addr,
+grub_err_t grub_sl_efi_txt_setup (struct grub_slaunch_params *slparams,
                                   grub_efi_loaded_image_t *loaded_image);
 
 #endif /* ASM_FILE */

@@ -42,26 +42,6 @@ GRUB_MOD_LICENSE ("GPLv3+");
 
 static struct linux_kernel_params boot_params = {0};
 
-static grub_err_t
-sl_efi_locate_mle_offset (struct grub_slaunch_params *slparams,
-                          void *kernel_addr, grub_ssize_t kernel_start)
-{
-  struct linux_kernel_params *lh = (struct linux_kernel_params *)kernel_addr;
-  struct linux_kernel_info kernel_info;
-
-  /* Locate the MLE header offset in kernel_info section */
-  grub_memcpy ((void *)&kernel_info,
-               (char *)kernel_addr + kernel_start + grub_le_to_cpu32 (lh->kernel_info_offset),
-               sizeof (struct linux_kernel_info));
-
-  if (OFFSET_OF (mle_header_offset, &kernel_info) >= grub_le_to_cpu32 (kernel_info.size))
-    return grub_error (GRUB_ERR_BAD_OS, N_("not slaunch kernel: lack of mle_header_offset"));
-
-  slparams->mle_header_offset = grub_le_to_cpu32 (kernel_info.mle_header_offset);
-
-  return GRUB_ERR_NONE;
-}
-
 static void *
 sl_efi_txt_setup_slmem (struct grub_slaunch_params *slparams,
                         grub_efi_physical_address_t max_addr,
@@ -95,16 +75,11 @@ sl_efi_txt_setup_slmem (struct grub_slaunch_params *slparams,
 }
 
 grub_err_t
-grub_sl_efi_txt_setup (struct grub_slaunch_params *slparams, void *kernel_addr,
+grub_sl_efi_txt_setup (struct grub_slaunch_params *slparams,
                        grub_efi_loaded_image_t *loaded_image)
 {
-  struct linux_kernel_params *lh = (struct linux_kernel_params *)kernel_addr;
   grub_uint64_t image_base = (grub_uint64_t)loaded_image->image_base;
-  grub_efi_uint64_t image_size = loaded_image->image_size;
-  grub_efi_physical_address_t requested;
-  grub_ssize_t start;
   grub_err_t err;
-  void *addr;
   void *slmem = NULL;
   grub_uint32_t slmem_size = 0;
 
@@ -119,60 +94,13 @@ grub_sl_efi_txt_setup (struct grub_slaunch_params *slparams, void *kernel_addr,
   slparams->boot_params = &boot_params;
   slparams->boot_params_base = (grub_uint64_t)&boot_params;
 
-  /*
-   * Note that while the boot params on the zero page are not used or updated during a Linux
-   * UEFI boot through the PE header, the values placed there in the bzImage during the build
-   * are still valid and can be treated as boot params for certain things.
-   */
-  start = (lh->setup_sects + 1) * 512;
-
-  /* Allocate page tables for TXT just in front of the kernel image */
-  slparams->mle_ptab_size = grub_txt_get_mle_ptab_size (image_size);
-  slparams->mle_ptab_size = ALIGN_UP (slparams->mle_ptab_size, GRUB_TXT_PMR_ALIGN);
-  requested = ALIGN_DOWN ((image_base - slparams->mle_ptab_size),
-                            GRUB_TXT_PMR_ALIGN);
-
-  addr = grub_efi_allocate_pages_real (requested,
-                                       GRUB_EFI_BYTES_TO_PAGES(slparams->mle_ptab_size),
-                                       GRUB_EFI_ALLOCATE_ADDRESS,
-                                       GRUB_EFI_LOADER_DATA);
-  if (!addr)
-    {
-      grub_error (GRUB_ERR_OUT_OF_MEMORY, N_("out of memory"));
-      return GRUB_ERR_OUT_OF_MEMORY;
-    }
-
-  slparams->mle_ptab_mem = addr;
-  slparams->mle_ptab_target = (grub_uint64_t)addr;
-
-  /*
-   * For the MLE, skip the zero page and startup section of the binary. The MLE
-   * begins with the protected mode .text section which follows. The MLE header
-   * and MLE entry point are RVA's from the beginning of .text where startup_32
-   * begins.
-   *
-   * Note, to do the EFI boot, the entire bzImage binary is loaded since the PE
-   * header is in the startup section before the protected mode piece begins.
-   * In legacy world this part of the image would have been stripped off.
-   */
-  slparams->mle_start = image_base + start;
-  slparams->mle_size = image_size - start;
-
-  /* Setup the TXT ACM page tables */
-  grub_txt_setup_mle_ptab (slparams);
-
   /* Allocate a block of memory for Secure Launch entities */
-  slmem = sl_efi_txt_setup_slmem (slparams, (grub_efi_physical_address_t)addr,
-                                  &slmem_size);
+  slmem = sl_efi_txt_setup_slmem (slparams, image_base, &slmem_size);
   if (!slmem)
     {
       err = GRUB_ERR_OUT_OF_MEMORY;
       goto fail;
     }
-
-  err = sl_efi_locate_mle_offset (slparams, kernel_addr, start);
-  if (err != GRUB_ERR_NONE)
-    goto fail;
 
   /* Final stage for secure launch, setup TXT and install the SLR table */
   err = grub_txt_boot_prepare (slparams);
@@ -189,8 +117,6 @@ fail:
 
   if (slmem && slmem_size)
     grub_efi_free_pages ((grub_addr_t)slmem, slmem_size);
-
-  grub_efi_free_pages ((grub_addr_t)addr, slparams->mle_ptab_size);
 
   return err;
 }
